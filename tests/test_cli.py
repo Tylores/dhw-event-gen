@@ -65,3 +65,60 @@ def test_cli_returns_nonzero_on_invalid_input() -> None:
     """Verify CLI returns exit code 1 when given invalid parameters."""
     rc = main(["--bedrooms", "9"])
     assert rc == 1
+    assert main(["--devices", "invalid_device"]) == 1
+
+
+def test_cli_devices_dryer_window_and_resample_csv(tmp_path: Path) -> None:
+    """Verify --devices, --include-dryer, --start-day, --num-days, and --resample-csv."""
+    events_csv = tmp_path / "events.csv"
+    resample_csv = tmp_path / "timeseries_5min.csv"
+    report_path = tmp_path / "report.json"
+
+    rc = main(
+        [
+            "--bedrooms",
+            "3",
+            "--seed",
+            "42",
+            "--devices",
+            "cw,dw,dryer",
+            "--include-dryer",
+            "--start-day",
+            "180",
+            "--num-days",
+            "7",
+            "--output",
+            str(events_csv),
+            "--resample-csv",
+            str(resample_csv),
+            "--report-json",
+            str(report_path),
+        ]
+    )
+    assert rc == 0
+    assert events_csv.is_file()
+    assert resample_csv.is_file()
+    assert report_path.is_file()
+
+    ev_df = pd.read_csv(events_csv)
+    assert "load_id" in ev_df.columns
+    assert set(ev_df["end_use"].unique()).issubset({"cw", "dw", "dryer"})
+
+    ts_df = pd.read_csv(resample_csv)
+    assert len(ts_df) == 7 * 288
+    assert list(ts_df.columns) == [
+        "timestamp",
+        "flow_rate_total_gpm",
+        "flow_rate_hot_gpm",
+        "flow_rate_cold_gpm",
+        "hot_volume_gal",
+        "total_volume_gal",
+        "mains_temp_f",
+    ]
+
+    with report_path.open("r", encoding="utf-8") as f:
+        report_data = json.load(f)
+    assert report_data["config"]["include_dryer"] is True
+    assert report_data["config"]["start_day"] == 180
+    assert report_data["config"]["num_days"] == 7
+    assert report_data["config"]["include_end_uses"] == ["cw", "dw", "dryer"]

@@ -10,7 +10,7 @@ from dhw_event_gen.distributions import (
     sample_box_muller_normal,
     sample_shifted_exponential,
 )
-from dhw_event_gen.models import EndUse
+from dhw_event_gen.models import WATER_END_USES
 
 
 def test_excel_lookup_values_handles_duplicates_and_bounds() -> None:
@@ -56,7 +56,7 @@ def test_dartboard_cdf_monotonic_and_vacation_plateaus() -> None:
     """Verify 8,761-row dartboard CDFs are non-decreasing and flat during vacation days."""
     ref_data = load_reference_data()
     assert len(ref_data.dartboard_hours) == 8761
-    for eu in EndUse:
+    for eu in WATER_END_USES:
         cdf = ref_data.dartboard_cdfs[eu]
         assert len(cdf) == 8761
         assert cdf[0] == 0.0
