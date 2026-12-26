@@ -1,5 +1,11 @@
-"""Extract reference datasets from DHW_event_generator_2013.03.07.xlsm into data/."""
+"""Extract reference datasets from a user-supplied DHW_event_generator_2013.03.07.xlsm workbook.
 
+The original Excel workbook is distributed by the U.S. Department of Energy
+Building America Program at:
+https://www.energy.gov/cmei/buildings/building-america-analysis-spreadsheets
+"""
+
+import argparse
 import csv
 import json
 import logging
@@ -12,9 +18,6 @@ logger = logging.getLogger(__name__)
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 REL_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 
-DEFAULT_XLSM_PATH = (
-    Path(__file__).resolve().parent.parent / "docs" / "DHW_event_generator_2013.03.07.xlsm"
-)
 DEFAULT_DATA_DIR = (
     Path(__file__).resolve().parent.parent / "src" / "dhw_event_gen" / "data"
 )
@@ -600,31 +603,60 @@ def build_model_parameters(
         json.dump(payload, f, indent=2)
 
 
-def main() -> None:
-    """Run the reference data extraction pipeline."""
+def main(argv: list[str] | None = None) -> None:
+    """Run the reference data extraction pipeline on a user-downloaded workbook."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
-    DEFAULT_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Extract reference CSV/JSON datasets from a locally downloaded copy of "
+            "DHW_event_generator_2013.03.07.xlsm (available from the DOE Building America "
+            "Analysis Spreadsheets page)."
+        )
+    )
+    parser.add_argument(
+        "--xlsm",
+        type=Path,
+        required=True,
+        help="Path to locally downloaded DHW_event_generator_2013.03.07.xlsm workbook.",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=DEFAULT_DATA_DIR,
+        help=f"Destination directory for extracted datasets (default: {DEFAULT_DATA_DIR}).",
+    )
+    args = parser.parse_args(argv)
 
-    with zipfile.ZipFile(DEFAULT_XLSM_PATH, "r") as zf:
+    xlsm_path: Path = args.xlsm
+    output_dir: Path = args.output_dir
+    if not xlsm_path.is_file():
+        raise FileNotFoundError(
+            f"Workbook not found: {xlsm_path}. Download DHW_event_generator_2013.03.07.xlsm "
+            "from https://www.energy.gov/cmei/buildings/building-america-analysis-spreadsheets"
+        )
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    with zipfile.ZipFile(xlsm_path, "r") as zf:
         shared_strings = _load_shared_strings(zf)
         sheet_targets = _load_sheet_targets(zf)
 
-        weather_csv = DEFAULT_DATA_DIR / "tmy3_weather.csv"
+        weather_csv = output_dir / "tmy3_weather.csv"
         n_stations = extract_weather_data(zf, sheet_targets, shared_strings, weather_csv)
         logger.info("Extracted %d TMY3 weather stations to %s", n_stations, weather_csv)
 
-        hourly_csv = DEFAULT_DATA_DIR / "hourly_profiles.csv"
-        dartboard_csv = DEFAULT_DATA_DIR / "dartboard_cdf.csv"
+        hourly_csv = output_dir / "hourly_profiles.csv"
+        dartboard_csv = output_dir / "dartboard_cdf.csv"
         start_params = extract_profiles_and_dartboard(
             zf, sheet_targets, shared_strings, hourly_csv, dartboard_csv
         )
         logger.info("Extracted hourly profiles and 8,761-row dartboard CDFs to %s", dartboard_csv)
 
-        cw_dur_csv = DEFAULT_DATA_DIR / "cw_duration_distribution.csv"
+        cw_dur_csv = output_dir / "cw_duration_distribution.csv"
         extract_cw_duration_distribution(zf, sheet_targets, shared_strings, cw_dur_csv)
         logger.info("Extracted CW discrete duration distribution to %s", cw_dur_csv)
 
-        params_json = DEFAULT_DATA_DIR / "model_parameters.json"
+        params_json = output_dir / "model_parameters.json"
         build_model_parameters(start_params, params_json)
         logger.info("Wrote model parameters to %s", params_json)
 
