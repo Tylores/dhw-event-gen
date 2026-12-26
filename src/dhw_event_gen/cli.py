@@ -10,9 +10,40 @@ from pathlib import Path
 
 from dhw_event_gen.data_loader import load_reference_data
 from dhw_event_gen.generator import generate_event_schedule
-from dhw_event_gen.models import GeneratorConfig
+from dhw_event_gen.models import EndUse, GeneratorConfig
 
 logger = logging.getLogger(__name__)
+
+
+def _parse_devices_arg(devices_str: str | None) -> tuple[EndUse, ...] | None:
+    """Parse comma-separated --devices flag into a tuple of EndUse values.
+
+    Args:
+        devices_str: Comma-separated device names (e.g., 'cw,dw,dryer'), or None.
+
+    Returns:
+        Tuple of EndUse enum members, or None if omitted.
+
+    Raises:
+        ValueError: If empty or contains an unrecognized device name.
+    """
+    if devices_str is None:
+        return None
+    raw_items = [item.strip().lower() for item in devices_str.split(",") if item.strip()]
+    if not raw_items:
+        raise ValueError("--devices must specify at least one end-use name")
+    valid_names = ", ".join(eu.value for eu in EndUse)
+    parsed: list[EndUse] = []
+    for item in raw_items:
+        try:
+            eu = EndUse(item)
+        except ValueError as err:
+            raise ValueError(
+                f"Unknown device '{item}' in --devices. Valid options: {valid_names}"
+            ) from err
+        if eu not in parsed:
+            parsed.append(eu)
+    return tuple(parsed)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -81,11 +112,58 @@ def build_parser() -> argparse.ArgumentParser:
         help="Maximum rejection sampling iterations (default: 10000).",
     )
     parser.add_argument(
+        "--devices",
+        type=str,
+        default=None,
+        help="Comma-separated end-use filter (e.g., 'cw,dw,dryer').",
+    )
+    parser.add_argument(
+        "--include-dryer",
+        action="store_true",
+        help="Derive clothes dryer start events after each clothes washer load finishes.",
+    )
+    parser.add_argument(
+        "--dryer-delay-min",
+        type=float,
+        default=10.0,
+        help="Minutes between clothes washer load end and dryer start (default: 10.0).",
+    )
+    parser.add_argument(
+        "--dryer-duration-min",
+        type=float,
+        default=45.0,
+        help="Duration in minutes for each derived clothes dryer event (default: 45.0).",
+    )
+    parser.add_argument(
+        "--start-day",
+        type=int,
+        default=1,
+        help="1-based start day of year (1..365) for window slicing (default: 1).",
+    )
+    parser.add_argument(
+        "--num-days",
+        type=int,
+        default=None,
+        help="Optional number of days to retain starting at --start-day.",
+    )
+    parser.add_argument(
         "-o",
         "--output",
         type=Path,
         default=None,
-        help="Output CSV path for the generated annual schedule.",
+        help="Output CSV path for the generated event schedule.",
+    )
+    parser.add_argument(
+        "--resample-csv",
+        type=Path,
+        default=None,
+        help="Optional CSV output path for regular fixed-step resampled time series.",
+    )
+    parser.add_argument(
+        "--resample-timestep",
+        type=int,
+        default=300,
+        help="Grid timestep in seconds for --resample-csv (default: 300 = 5 minutes).",
     )
     parser.add_argument(
         "--excel-headers",
@@ -142,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
+        include_end_uses = _parse_devices_arg(args.devices)
         config = GeneratorConfig(
             bedrooms=args.bedrooms,
             tank_temp_f=args.tank_temp,
@@ -151,6 +230,12 @@ def main(argv: list[str] | None = None) -> int:
             relaxation_factor=args.relaxation_factor,
             seed=args.seed,
             max_iterations=args.max_iterations,
+            include_end_uses=include_end_uses,
+            start_day=args.start_day,
+            num_days=args.num_days,
+            include_dryer=args.include_dryer,
+            dryer_delay_min=args.dryer_delay_min,
+            dryer_duration_min=args.dryer_duration_min,
         )
         t0 = time.perf_counter()
         result = generate_event_schedule(config=config, ref_data=ref_data)
@@ -173,6 +258,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.output is not None:
         result.to_csv(args.output, excel_headers=args.excel_headers)
         logger.info("Wrote event schedule CSV to %s", args.output)
+
+    if args.resample_csv is not None:
+        try:
+            ts_df = result.to_timeseries(timestep_sec=args.resample_timestep)
+        except ValueError as err:
+            logger.error("Failed to resample DHW schedule: %s", err)
+            return 1
+        with args.resample_csv.open("w", newline="", encoding="utf-8") as f:
+            ts_df.to_csv(f, index=False)
+        logger.info(
+            "Wrote %ds resampled timeseries CSV to %s",
+            args.resample_timestep,
+            args.resample_csv,
+        )
 
     if args.report_json is not None:
         report_payload = {
