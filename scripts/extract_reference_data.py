@@ -15,7 +15,9 @@ REL_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 DEFAULT_XLSM_PATH = (
     Path(__file__).resolve().parent.parent / "docs" / "DHW_event_generator_2013.03.07.xlsm"
 )
-DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_DATA_DIR = (
+    Path(__file__).resolve().parent.parent / "src" / "dhw_event_gen" / "data"
+)
 
 
 def _col_letters(cell_ref: str) -> str:

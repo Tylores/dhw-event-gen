@@ -1,9 +1,11 @@
-"""Context-managed loader and cache for extracted DHW reference datasets in data/."""
+"""Context-managed loader and cache for bundled DHW reference datasets."""
 
 import csv
 import json
 from dataclasses import dataclass
 from functools import lru_cache
+from importlib.resources import files as resource_files
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import cast
 
@@ -11,6 +13,7 @@ import numpy as np
 import numpy.typing as npt
 
 from dhw_event_gen.models import (
+    WATER_END_USES,
     DurationDistSpec,
     EndUse,
     EndUseCheckSpec,
@@ -22,7 +25,7 @@ from dhw_event_gen.models import (
     WeatherSite,
 )
 
-DEFAULT_DATA_DIR = Path(__file__).resolve().parent.parent.parent / "data"
+DEFAULT_DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
 @dataclass(frozen=True)
@@ -145,11 +148,11 @@ def _parse_end_use_params(end_use: EndUse, raw: dict[str, object]) -> EndUsePara
 
 @lru_cache(maxsize=4)
 def load_reference_data(data_dir: Path | None = None) -> ReferenceData:
-    """Load and cache all reference CSV and JSON datasets from data_dir.
+    """Load and cache all reference CSV and JSON datasets from data_dir or package data.
 
     Args:
         data_dir: Optional directory containing extracted reference files.
-            Defaults to the repository's top-level `data/` directory.
+            Defaults to the bundled `dhw_event_gen.data` package resources.
 
     Returns:
         Populated ReferenceData instance.
@@ -157,7 +160,9 @@ def load_reference_data(data_dir: Path | None = None) -> ReferenceData:
     Raises:
         FileNotFoundError: If any required reference dataset file is missing.
     """
-    base_dir = data_dir if data_dir is not None else DEFAULT_DATA_DIR
+    base_dir: Path | Traversable = (
+        data_dir if data_dir is not None else resource_files("dhw_event_gen.data")
+    )
     weather_path = base_dir / "tmy3_weather.csv"
     hourly_path = base_dir / "hourly_profiles.csv"
     dartboard_path = base_dir / "dartboard_cdf.csv"
@@ -169,7 +174,7 @@ def load_reference_data(data_dir: Path | None = None) -> ReferenceData:
             raise FileNotFoundError(f"Required reference data file not found: {required}")
 
     weather_sites: dict[str, WeatherSite] = {}
-    with weather_path.open("r", encoding="utf-8", newline="") as f:
+    with weather_path.open("r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
             monthly = (
@@ -198,28 +203,28 @@ def load_reference_data(data_dir: Path | None = None) -> ReferenceData:
             )
             weather_sites[site.state_and_city] = site
 
-    hourly_lists: dict[EndUse, list[float]] = {eu: [] for eu in EndUse}
-    with hourly_path.open("r", encoding="utf-8", newline="") as f:
+    hourly_lists: dict[EndUse, list[float]] = {eu: [] for eu in WATER_END_USES}
+    with hourly_path.open("r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            for eu in EndUse:
+            for eu in WATER_END_USES:
                 hourly_lists[eu].append(float(row[eu.value]))
     hourly_profiles = {eu: np.array(vals, dtype=np.float64) for eu, vals in hourly_lists.items()}
 
     db_hours: list[int] = []
-    db_lists: dict[EndUse, list[float]] = {eu: [] for eu in EndUse}
-    with dartboard_path.open("r", encoding="utf-8", newline="") as f:
+    db_lists: dict[EndUse, list[float]] = {eu: [] for eu in WATER_END_USES}
+    with dartboard_path.open("r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
             db_hours.append(int(row["hour_of_year"]))
-            for eu in EndUse:
+            for eu in WATER_END_USES:
                 db_lists[eu].append(float(row[eu.value]))
     dartboard_hours = np.array(db_hours, dtype=np.int64)
     dartboard_cdfs = {eu: np.array(vals, dtype=np.float64) for eu, vals in db_lists.items()}
 
     cw_mults: list[float] = []
     cw_cums: list[float] = []
-    with cw_dur_path.open("r", encoding="utf-8", newline="") as f:
+    with cw_dur_path.open("r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
             cw_mults.append(float(row["bin_multiplier"]))
@@ -229,7 +234,7 @@ def load_reference_data(data_dir: Path | None = None) -> ReferenceData:
         raw_params = cast(dict[str, object], json.load(f))
 
     end_uses_raw = cast(dict[str, dict[str, object]], raw_params["end_uses"])
-    end_uses = {eu: _parse_end_use_params(eu, end_uses_raw[eu.value]) for eu in EndUse}
+    end_uses = {eu: _parse_end_use_params(eu, end_uses_raw[eu.value]) for eu in WATER_END_USES}
 
     gc_raw = cast(dict[str, object], raw_params["global_checks"])
     bins_raw = cast(list[dict[str, object]], gc_raw["four_hour_bins"])
