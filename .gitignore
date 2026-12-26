@@ -218,3 +218,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Third-party reference workbooks and PDFs (do not redistribute)
+*.xlsm
+docs/*.pdf
+

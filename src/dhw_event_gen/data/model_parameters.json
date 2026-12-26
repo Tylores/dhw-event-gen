@@ -1,0 +1,616 @@
+{
+  "excel_base_date_serial": 39083,
+  "year_days": 365,
+  "weekend_days_per_year": 104,
+  "weekday_days_per_year": 261,
+  "end_uses": {
+    "shower": {
+      "base_clusters_per_year": 493.0,
+      "reference_daily_volume_gal": 28.0,
+      "max_clusters_5br": 658,
+      "non_vacation_multiplier": 1.0402958124065467,
+      "weekday_multiplier_raw": 0.9799387503480095,
+      "weekend_multiplier_raw": 1.0501531241299764,
+      "weekday_multiplier_adj": 0.9799926130232615,
+      "weekend_multiplier_adj": 1.0502108461627768,
+      "avg_time_between_events_hrs": 0.5092,
+      "cluster_size_values": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "cluster_size_probabilities": [
+        0.775811209439528,
+        0.21238938053097345,
+        0.008849557522123894,
+        0.0029498525073746312,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cluster_size_cum_probabilities": [
+        0.0,
+        0.775811209439528,
+        0.9882005899705014,
+        0.9970501474926253,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "daily_volume_intercept": 14.0,
+      "daily_volume_slope_per_br": 4.67,
+      "cluster_count_scale": 0.95,
+      "is_mixed_water": true,
+      "duration_dist": {
+        "type": "lognormal",
+        "mean_min": 7.81,
+        "std_min": 3.52
+      },
+      "flow_dist": {
+        "type": "normal",
+        "mean_gpm": 2.25,
+        "std_gpm": 0.68,
+        "check_std_gpm": 0.68,
+        "min_gpm": 0.1,
+        "max_gpm": 4.4
+      },
+      "fixtures": [
+        {
+          "name": "Shower 1",
+          "probability": 0.75
+        },
+        {
+          "name": "Shower 2",
+          "probability": 0.25
+        }
+      ],
+      "checks": {
+        "avg_flow_tol": 0.05,
+        "std_flow_tol": 0.15,
+        "avg_duration_tol": 0.05,
+        "std_duration_tol": 0.15,
+        "weekend_weekday_ratio_target": 1.0502108461627768,
+        "weekend_weekday_tol": 0.3,
+        "daily_volume_tol": 0.05,
+        "daily_volume_rel_multiplier": 2.0,
+        "max_duration_limit_min": 45.0,
+        "weekend_check_row_limit": 899
+      }
+    },
+    "sink": {
+      "base_clusters_per_year": 6885.0,
+      "reference_daily_volume_gal": 25.0,
+      "max_clusters_5br": 9180,
+      "non_vacation_multiplier": 1.0410883928709664,
+      "weekday_multiplier_raw": 0.9408166015361812,
+      "weekend_multiplier_raw": 1.1479584961595473,
+      "weekday_multiplier_adj": 0.9409691762038453,
+      "weekend_multiplier_adj": 1.1481446635653496,
+      "avg_time_between_events_hrs": 0.032195601552393274,
+      "cluster_size_values": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "cluster_size_probabilities": [
+        0.6245786880995592,
+        0.1869328493647913,
+        0.08011407829919627,
+        0.04329789992221934,
+        0.021778584392014518,
+        0.015037593984962405,
+        0.008296603577910294,
+        0.00466683951257454,
+        0.005703914959813326,
+        0.002851957479906663,
+        0.0018148820326678765,
+        0.00233341975628727,
+        0.0012963443090484833,
+        0.0010370754472387867,
+        0.0002592688618096967
+      ],
+      "cluster_size_cum_probabilities": [
+        0.0,
+        0.6245786880995592,
+        0.8115115374643505,
+        0.8916256157635467,
+        0.934923515685766,
+        0.9567021000777806,
+        0.971739694062743,
+        0.9800362976406533,
+        0.9847031371532278,
+        0.9904070521130411,
+        0.9932590095929478,
+        0.9950738916256157,
+        0.997407311381903,
+        0.9987036556909514,
+        0.9997407311381902
+      ],
+      "daily_volume_intercept": 12.5,
+      "daily_volume_slope_per_br": 4.16667,
+      "cluster_count_scale": 1.0,
+      "is_mixed_water": true,
+      "duration_dist": {
+        "type": "shifted_exponential",
+        "mean_min": 0.619,
+        "std_min": 0.672234,
+        "shift_min": 0.05
+      },
+      "flow_dist": {
+        "type": "normal",
+        "mean_gpm": 1.142,
+        "std_gpm": 0.61,
+        "check_std_gpm": 0.569770659093104,
+        "min_gpm": 0.05,
+        "max_gpm": 2.23
+      },
+      "fixtures": [
+        {
+          "name": "Kitchen Sink",
+          "probability": 0.7
+        },
+        {
+          "name": "Sink 2",
+          "probability": 0.1
+        },
+        {
+          "name": "Sink 3",
+          "probability": 0.1
+        },
+        {
+          "name": "Sink 4",
+          "probability": 0.1
+        }
+      ],
+      "checks": {
+        "avg_flow_tol": 0.03,
+        "std_flow_tol": 0.1,
+        "avg_duration_tol": 0.03,
+        "std_duration_tol": 0.1,
+        "weekend_weekday_ratio_target": 1.1479584961595473,
+        "weekend_weekday_tol": 0.3,
+        "daily_volume_tol": 0.05,
+        "daily_volume_rel_multiplier": 2.0,
+        "max_duration_limit_min": 10.0,
+        "weekend_check_row_limit": 149999
+      }
+    },
+    "cw": {
+      "base_clusters_per_year": 402.0,
+      "reference_daily_volume_gal": 4.69,
+      "max_clusters_5br": 536,
+      "non_vacation_multiplier": 1.0420368038491845,
+      "weekday_multiplier_raw": 0.8953488372093024,
+      "weekend_multiplier_raw": 1.2616279069767442,
+      "weekday_multiplier_adj": 0.8956056212357797,
+      "weekend_multiplier_adj": 1.2619897390140533,
+      "avg_time_between_events_hrs": 0.08289403973509935,
+      "cluster_size_values": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "cluster_size_probabilities": [
+        0.6829268292682927,
+        0.22764227642276422,
+        0.056910569105691054,
+        0.032520325203252036,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cluster_size_cum_probabilities": [
+        0.0,
+        0.6829268292682927,
+        0.910569105691057,
+        0.967479674796748,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "avg_time_between_loads_hrs": 1.2377938144329896,
+      "events_per_load_values": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "events_per_load_probabilities": [
+        0.7909604519774012,
+        0.10734463276836158,
+        0.03954802259887006,
+        0.03389830508474576,
+        0.022598870056497175,
+        0.005649717514124294,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "events_per_load_cum_probabilities": [
+        0.0,
+        0.7909604519774012,
+        0.8983050847457628,
+        0.9378531073446328,
+        0.9717514124293786,
+        0.9943502824858758,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "daily_volume_intercept": 2.35,
+      "daily_volume_slope_per_br": 0.78,
+      "cluster_count_scale": 1.0,
+      "is_mixed_water": false,
+      "duration_dist": {
+        "type": "discrete_empirical",
+        "mean_min": 0.96,
+        "std_min": 0.51
+      },
+      "flow_dist": {
+        "type": "normal",
+        "mean_gpm": 2.2,
+        "std_gpm": 0.62,
+        "check_std_gpm": 0.62,
+        "min_gpm": 0.1,
+        "max_gpm": 4.3
+      },
+      "fixtures": [
+        {
+          "name": "CW",
+          "probability": 1.0
+        }
+      ],
+      "checks": {
+        "avg_flow_tol": 0.05,
+        "std_flow_tol": 0.15,
+        "avg_duration_tol": 0.05,
+        "std_duration_tol": 0.15,
+        "weekend_weekday_ratio_target": 1.2616279069767442,
+        "weekend_weekday_tol": 0.3,
+        "daily_volume_tol": 0.05,
+        "daily_volume_rel_multiplier": 2.0,
+        "max_duration_limit_min": 30.0,
+        "weekend_check_row_limit": 899
+      }
+    },
+    "dw": {
+      "base_clusters_per_year": 176.0,
+      "reference_daily_volume_gal": 4.51,
+      "max_clusters_5br": 235,
+      "non_vacation_multiplier": 1.0401962576159487,
+      "weekday_multiplier_raw": 0.983888879615687,
+      "weekend_multiplier_raw": 1.03753969449157,
+      "weekday_multiplier_adj": 0.9847005809658909,
+      "weekend_multiplier_adj": 1.0383956573836781,
+      "avg_time_between_events_hrs": 0.163,
+      "cluster_size_values": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "cluster_size_probabilities": [
+        0.010101010101010102,
+        0.020202020202020204,
+        0.050505050505050504,
+        0.3333333333333333,
+        0.26262626262626265,
+        0.2727272727272727,
+        0.030303030303030304,
+        0.010101010101010102,
+        0.0,
+        0.0,
+        0.010101010101010102,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cluster_size_cum_probabilities": [
+        0.0,
+        0.010101010101010102,
+        0.030303030303030304,
+        0.0808080808080808,
+        0.41414141414141414,
+        0.6767676767676768,
+        0.9494949494949495,
+        0.9797979797979798,
+        0.9898989898989898,
+        0.9898989898989898,
+        0.9898989898989898,
+        0.9999999999999999,
+        0.9999999999999999,
+        0.9999999999999999,
+        0.9999999999999999
+      ],
+      "daily_volume_intercept": 2.26,
+      "daily_volume_slope_per_br": 0.75,
+      "cluster_count_scale": 1.0,
+      "is_mixed_water": false,
+      "duration_dist": {
+        "type": "lognormal",
+        "mean_min": 1.38,
+        "std_min": 0.37
+      },
+      "flow_dist": {
+        "type": "normal",
+        "mean_gpm": 1.39,
+        "std_gpm": 0.2,
+        "check_std_gpm": 0.2,
+        "min_gpm": 0.1,
+        "max_gpm": 2.68
+      },
+      "fixtures": [
+        {
+          "name": "DW1",
+          "probability": 1.0
+        }
+      ],
+      "checks": {
+        "avg_flow_tol": 0.05,
+        "std_flow_tol": 0.15,
+        "avg_duration_tol": 0.05,
+        "std_duration_tol": 0.15,
+        "weekend_weekday_ratio_target": 1.03753969449157,
+        "weekend_weekday_tol": 0.3,
+        "daily_volume_tol": 0.05,
+        "daily_volume_rel_multiplier": 2.0,
+        "max_duration_limit_min": 10.0,
+        "weekend_check_row_limit": 483
+      }
+    },
+    "bath": {
+      "base_clusters_per_year": 101.0,
+      "reference_daily_volume_gal": 7.0,
+      "max_clusters_5br": 135,
+      "non_vacation_multiplier": 1.0402907129733865,
+      "weekday_multiplier_raw": 0.9798294762484775,
+      "weekend_multiplier_raw": 1.0504263093788062,
+      "weekday_multiplier_adj": 0.9798836262921976,
+      "weekend_multiplier_adj": 1.0504843609397732,
+      "avg_time_between_events_hrs": 0.5092,
+      "cluster_size_values": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "cluster_size_probabilities": [
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "cluster_size_cum_probabilities": [
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "daily_volume_intercept": 3.5,
+      "daily_volume_slope_per_br": 1.1667,
+      "cluster_count_scale": 1.0,
+      "is_mixed_water": true,
+      "duration_dist": {
+        "type": "normal_nonnegative",
+        "mean_min": 5.65,
+        "std_min": 2.0905
+      },
+      "flow_dist": {
+        "type": "normal",
+        "mean_gpm": 4.4,
+        "std_gpm": 1.17,
+        "check_std_gpm": 1.17,
+        "min_gpm": 0.1,
+        "max_gpm": 8.7
+      },
+      "fixtures": [
+        {
+          "name": "Bath 1",
+          "probability": 0.75
+        },
+        {
+          "name": "Bath 2",
+          "probability": 0.25
+        }
+      ],
+      "checks": {
+        "avg_flow_tol": 0.1,
+        "std_flow_tol": 0.25,
+        "avg_duration_tol": 0.1,
+        "std_duration_tol": 0.25,
+        "weekend_weekday_ratio_target": 1.0504263093788062,
+        "weekend_weekday_tol": 0.5,
+        "daily_volume_tol": 0.05,
+        "daily_volume_rel_multiplier": 2.0,
+        "max_duration_limit_min": 20.0,
+        "weekend_check_row_limit": 899
+      }
+    }
+  },
+  "global_checks": {
+    "total_daily_volume_tol": 0.03,
+    "total_daily_volume_rel_multiplier": 2.0,
+    "dec31_serial_threshold": 39447.0,
+    "dec31_min_hot_flow_sum_gpm": 0.01,
+    "four_hour_bins": [
+      {
+        "label": "12am-4am",
+        "min_hour": 1,
+        "max_hour": 4,
+        "target_share": 0.029898077873896693,
+        "tol": 0.1
+      },
+      {
+        "label": "4am-8am",
+        "min_hour": 5,
+        "max_hour": 8,
+        "target_share": 0.18416862645987236,
+        "tol": 0.1
+      },
+      {
+        "label": "8am-12pm",
+        "min_hour": 9,
+        "max_hour": 12,
+        "target_share": 0.2539605654709127,
+        "tol": 0.1
+      },
+      {
+        "label": "12pm-4pm",
+        "min_hour": 13,
+        "max_hour": 16,
+        "target_share": 0.15043083992384265,
+        "tol": 0.1
+      },
+      {
+        "label": "4pm-8pm",
+        "min_hour": 17,
+        "max_hour": 20,
+        "target_share": 0.2102222227160252,
+        "tol": 0.1
+      },
+      {
+        "label": "8pm-12am",
+        "min_hour": 21,
+        "max_hour": 24,
+        "target_share": 0.17131966755545047,
+        "tol": 0.1
+      }
+    ]
+  }
+}

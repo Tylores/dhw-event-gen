@@ -1,0 +1,68 @@
+cff-version: 1.2.0
+title: "dhw-event-gen"
+message: >-
+  If you use this software, please cite the original NREL / Building America
+  paper and DHW Event Schedule Generator tool listed in the references below,
+  as well as this Python implementation.
+type: software
+authors:
+  - alias: Tylores
+repository-code: "https://github.com/Tylores/dhw-event-gen"
+license: MIT
+version: "0.1.0"
+keywords:
+  - domestic hot water
+  - DHW
+  - Building America
+  - NREL
+  - building energy simulation
+  - load profile generator
+references:
+  - type: conference-paper
+    title: "Tool for Generating Realistic Residential Hot Water Event Schedules"
+    authors:
+      - family-names: Hendron
+        given-names: Robert
+        affiliation: "National Renewable Energy Laboratory"
+      - family-names: Burch
+        given-names: Jay
+        affiliation: "National Renewable Energy Laboratory"
+      - family-names: Barker
+        given-names: Greg
+        affiliation: "Mountain Energy Partnership"
+    year: 2010
+    month: 8
+    conference:
+      name: "SimBuild 2010 (Fourth National Conference of IBPSA-USA)"
+      city: "New York"
+      region: "NY"
+      country: US
+      date-start: "2010-08-15"
+      date-end: "2010-08-19"
+    identifiers:
+      - type: other
+        value: "NREL/CP-550-47685"
+        description: "NREL Conference Paper Report Number"
+    url: "https://www.energy.gov/sites/prod/files/2014/01/f6/47685.pdf"
+  - type: software
+    title: "Building America Domestic Hot Water (DHW) Event Schedule Generator"
+    authors:
+      - name: "National Renewable Energy Laboratory (NREL)"
+      - name: "U.S. Department of Energy Building America Program"
+    version: "2013.03.07"
+    date-released: "2013-03-07"
+    url: "https://www.energy.gov/cmei/buildings/building-america-analysis-spreadsheets"
+    notes: "Original Excel macro-enabled workbook (DHW_event_generator_2013.03.07.xlsm)."
+  - type: conference-paper
+    title: "Towards Development of an Algorithm for Mains Water Temperature"
+    authors:
+      - family-names: Burch
+        given-names: Jay
+      - family-names: Christensen
+        given-names: Craig
+    year: 2007
+    conference:
+      name: "Proceedings of the 2007 ASES Annual Conference"
+      city: "Cleveland"
+      region: "OH"
+      country: US
