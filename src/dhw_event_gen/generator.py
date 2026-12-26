@@ -2,7 +2,7 @@
 
 import logging
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal
 
 import numpy as np
@@ -17,6 +17,7 @@ from dhw_event_gen.distributions import (
     sample_shifted_exponential,
 )
 from dhw_event_gen.models import (
+    WATER_END_USES,
     CheckMetric,
     CheckReport,
     EndUse,
@@ -37,6 +38,7 @@ class _EndUseSample:
         end_use: EndUse enum identifier.
         target_daily_vol_gal: Expected daily volume (K3 in '* Start Times').
         start_times_serial: 1D array of sorted event start times (Excel serial days).
+        load_keys: 1D int64 array identifying the parent load/cluster for each event.
         durations_min: 1D array of raw event durations in minutes.
         flow_hot_gpm: 1D array of raw hot-water flow rates in gpm.
         flow_hc_gpm: 1D array of raw total (H+C) flow rates in gpm.
@@ -49,6 +51,7 @@ class _EndUseSample:
     end_use: EndUse
     target_daily_vol_gal: float
     start_times_serial: npt.NDArray[np.float64]
+    load_keys: npt.NDArray[np.int64]
     durations_min: npt.NDArray[np.float64]
     flow_hot_gpm: npt.NDArray[np.float64]
     flow_hc_gpm: npt.NDArray[np.float64]
@@ -107,10 +110,11 @@ def _generate_cluster_event_start_times(
     dartboard_hours: npt.NDArray[np.int64],
     dartboard_cdf: npt.NDArray[np.float64],
     base_serial: int,
-) -> npt.NDArray[np.float64]:
-    """Generate and sort all event start times for a single end use.
+) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.int64]]:
+    """Generate and sort all event start times and parent load keys for a single end use.
 
-    Replicates the '* Start Times' and '* Event Characteristics' col G sorting logic.
+    Replicates the '* Start Times' and '* Event Characteristics' col G sorting logic while
+    preserving the cluster/load linkage for multi-draw cycles (such as clothes washer loads).
 
     Args:
         rng: NumPy random Generator instance.
@@ -121,12 +125,15 @@ def _generate_cluster_event_start_times(
         base_serial: Base Excel date serial (39083).
 
     Returns:
-        Sorted 1D float64 array of event start times in Excel serial days.
+        Tuple of (sorted_start_times, sorted_load_keys) where sorted_start_times is a
+        1D float64 array of Excel serial days and sorted_load_keys is a 1D int64 array
+        uniquely identifying each load/cluster within this end use.
     """
     u_hour = rng.random(n_clusters)
     hours_of_occ = excel_lookup_values(u_hour, dartboard_cdf, dartboard_hours).astype(np.float64)
     u_min_sec = rng.random(n_clusters)
     cluster_starts = (hours_of_occ - 1.0 + u_min_sec) / 24.0 + float(base_serial)
+    cluster_indices = np.arange(n_clusters, dtype=np.int64)
 
     cs_vals = np.array(params.cluster_size_values, dtype=np.int64)
     cs_cums = np.array(params.cluster_size_cum_probs, dtype=np.float64)
@@ -143,6 +150,7 @@ def _generate_cluster_event_start_times(
         dt_event_days = params.avg_time_between_events_hrs / 24.0
 
         cw_times: list[npt.NDArray[np.float64]] = []
+        cw_keys: list[npt.NDArray[np.int64]] = []
         max_loads = int(np.max(n_loads))
         max_epl = int(np.max(n_events_per_load))
         for load_idx in range(max_loads):
@@ -151,13 +159,15 @@ def _generate_cluster_event_start_times(
                 if np.any(mask):
                     offset = load_idx * dt_load_days + ev_idx * dt_event_days
                     cw_times.append(cluster_starts[mask] + offset)
+                    cw_keys.append(cluster_indices[mask] * max_loads + load_idx)
         all_times = np.concatenate(cw_times)
-        all_times.sort()
-        return all_times
+        all_keys = np.concatenate(cw_keys)
+        order = np.argsort(all_times, kind="mergesort")
+        return all_times[order], all_keys[order]
 
     if params.end_use == EndUse.BATH:
-        cluster_starts.sort()
-        return cluster_starts
+        order = np.argsort(cluster_starts, kind="mergesort")
+        return cluster_starts[order], cluster_indices[order]
 
     n_events_cluster = excel_lookup_values(rng.random(n_clusters), cs_cums, cs_vals).astype(
         np.int64
@@ -165,13 +175,42 @@ def _generate_cluster_event_start_times(
     dt_event_days = params.avg_time_between_events_hrs / 24.0
     max_ev = int(np.max(n_events_cluster))
     ev_times: list[npt.NDArray[np.float64]] = []
+    ev_keys: list[npt.NDArray[np.int64]] = []
     for ev_idx in range(max_ev):
         mask = n_events_cluster > ev_idx
         if np.any(mask):
             ev_times.append(cluster_starts[mask] + ev_idx * dt_event_days)
+            ev_keys.append(cluster_indices[mask])
     all_times = np.concatenate(ev_times)
-    all_times.sort()
-    return all_times
+    all_keys = np.concatenate(ev_keys)
+    order = np.argsort(all_times, kind="mergesort")
+    return all_times[order], all_keys[order]
+
+
+def _format_chronological_load_ids(
+    prefix: str,
+    load_keys: npt.NDArray[np.int64],
+) -> npt.NDArray[np.str_]:
+    """Convert raw integer load keys into chronological string IDs (e.g., 'cw-1', 'cw-2').
+
+    Args:
+        prefix: End-use prefix (e.g., 'cw', 'dw').
+        load_keys: 1D int64 array of load keys ordered by event start time.
+
+    Returns:
+        1D Unicode string array of chronological load IDs.
+    """
+    key_to_id: dict[int, str] = {}
+    labels: list[str] = []
+    next_seq = 1
+    for key in load_keys.tolist():
+        label = key_to_id.get(key)
+        if label is None:
+            label = f"{prefix}-{next_seq}"
+            key_to_id[key] = label
+            next_seq += 1
+        labels.append(label)
+    return np.array(labels)
 
 
 def _sample_fixtures(
@@ -190,9 +229,9 @@ def _sample_fixtures(
         1D string array of fixture names.
     """
     if len(params.fixtures) == 1:
-        return np.full(n_events, params.fixtures[0].name, dtype=np.str_)
+        return np.full(n_events, params.fixtures[0].name)
 
-    names = np.array([f.name for f in params.fixtures], dtype=np.str_)
+    names = np.array([f.name for f in params.fixtures])
     probs = np.array([f.probability for f in params.fixtures], dtype=np.float64)
     cum_probs = np.concatenate(([0.0], np.cumsum(probs)[:-1]))
     u = rng.random(n_events)
@@ -224,7 +263,7 @@ def _generate_end_use_sample(
     target_daily_vol = compute_desired_daily_volume(params, config.bedrooms)
     n_clusters = compute_clusters_per_year(params, config.bedrooms)
 
-    start_times = _generate_cluster_event_start_times(
+    start_times, load_keys = _generate_cluster_event_start_times(
         rng=rng,
         params=params,
         n_clusters=n_clusters,
@@ -401,6 +440,7 @@ def _generate_end_use_sample(
         end_use=end_use,
         target_daily_vol_gal=target_daily_vol,
         start_times_serial=start_times,
+        load_keys=load_keys,
         durations_min=durations_min,
         flow_hot_gpm=flow_hot_gpm,
         flow_hc_gpm=flow_hc_gpm,
@@ -496,14 +536,74 @@ def _evaluate_global_checks(
     return tuple(metrics), failed_count
 
 
+def _derive_dryer_events(
+    events_df: pd.DataFrame,
+    timestep_sec: int,
+    delay_min: float,
+    duration_min: float,
+) -> pd.DataFrame:
+    """Derive one clothes dryer event after the final draw of each clothes washer load.
+
+    Args:
+        events_df: Post-processed water events DataFrame containing 'cw' rows and 'load_id'.
+        timestep_sec: Discretization timestep in seconds.
+        delay_min: Delay in minutes after the last CW draw ends before the dryer starts.
+        duration_min: Duration of each dryer cycle in minutes.
+
+    Returns:
+        DataFrame of derived clothes dryer events with zero water flow rates.
+    """
+    cw_df = events_df[events_df["end_use"] == EndUse.CW.value]
+    if cw_df.empty:
+        return pd.DataFrame(columns=events_df.columns)
+
+    dt = float(timestep_sec)
+    delay_sec = int(round(delay_min * 60.0 / dt) * dt)
+    dryer_dur_sec = max(timestep_sec, int(round(duration_min * 60.0 / dt) * dt))
+
+    cw_end_times = cw_df["start_time"] + pd.to_timedelta(cw_df["duration_sec"], unit="s")
+    load_ends = (
+        pd.DataFrame({"load_id": cw_df["load_id"], "end_time": cw_end_times})
+        .groupby("load_id", as_index=False, sort=False)["end_time"]
+        .max()
+    )
+
+    dryer_starts = load_ends["end_time"] + pd.to_timedelta(delay_sec, unit="s")
+    excel_origin = pd.Timestamp("1899-12-30")
+    dryer_starts_serial = (dryer_starts - excel_origin).dt.total_seconds().to_numpy(
+        dtype=np.float64
+    ) / 86400.0
+    n_dryers = len(load_ends)
+    dryer_load_ids = [
+        lid.replace(f"{EndUse.CW.value}-", f"{EndUse.DRYER.value}-", 1)
+        for lid in load_ends["load_id"].tolist()
+    ]
+
+    return pd.DataFrame(
+        {
+            "start_time": dryer_starts,
+            "start_time_excel": dryer_starts_serial,
+            "duration_sec": np.full(n_dryers, dryer_dur_sec, dtype=np.int64),
+            "fixture": np.full(n_dryers, "Clothes Dryer"),
+            "flow_rate_total_gpm": np.zeros(n_dryers, dtype=np.float64),
+            "flow_rate_hot_gpm": np.zeros(n_dryers, dtype=np.float64),
+            "flow_rate_cold_gpm": np.zeros(n_dryers, dtype=np.float64),
+            "end_use": np.full(n_dryers, EndUse.DRYER.value),
+            "load_id": np.array(dryer_load_ids),
+        }
+    )
+
+
 def generate_event_schedule(
     config: GeneratorConfig | None = None,
     ref_data: ReferenceData | None = None,
 ) -> EventScheduleResult:
-    """Generate a complete year-long residential DHW event schedule.
+    """Generate a complete year-long (or sliced) residential DHW event schedule.
 
     Executes the exact per-end-use and global rejection sampling algorithm from
-    `Module1.bas` (`generateallevents`) in `DHW_event_generator_2013.03.07.xlsm`.
+    `Module1.bas` (`generateallevents`) in `DHW_event_generator_2013.03.07.xlsm`,
+    then optionally derives clothes dryer events, slices to a date window, and
+    filters to requested device categories.
 
     Args:
         config: Optional GeneratorConfig. Uses default 3-bedroom Denver config if omitted.
@@ -523,11 +623,11 @@ def generate_event_schedule(
 
     rng = np.random.default_rng(cfg.seed)
 
-    redo_flags: dict[EndUse, bool] = {eu: True for eu in EndUse}
+    redo_flags: dict[EndUse, bool] = {eu: True for eu in WATER_END_USES}
     redo_all = True
     samples: dict[EndUse, _EndUseSample] = {}
 
-    end_use_order = (EndUse.SHOWER, EndUse.SINK, EndUse.CW, EndUse.DW, EndUse.BATH)
+    end_use_order = WATER_END_USES
     check_order = (EndUse.SINK, EndUse.SHOWER, EndUse.BATH, EndUse.CW, EndUse.DW)
 
     iteration = 0
@@ -551,7 +651,7 @@ def generate_event_schedule(
         combined_fixtures = np.concatenate([samples[eu].fixtures for eu in end_use_order])
         combined_end_uses = np.concatenate(
             [
-                np.full(len(samples[eu].start_times_serial), eu.value, dtype=np.str_)
+                np.full(len(samples[eu].start_times_serial), eu.value)
                 for eu in end_use_order
             ]
         )
@@ -574,8 +674,16 @@ def generate_event_schedule(
             combined_flow_hc=combined_flow_hc,
         )
 
-        total_errors = global_failed + sum(samples[eu].failed_count for eu in EndUse)
+        total_errors = global_failed + sum(samples[eu].failed_count for eu in WATER_END_USES)
         if total_errors == 0:
+            # Format chronological load IDs only once the schedule is accepted
+            combined_load_ids = np.concatenate(
+                [
+                    _format_chronological_load_ids(eu.value, samples[eu].load_keys)
+                    for eu in end_use_order
+                ]
+            )[sort_idx]
+
             # Post-process ('All Events!AK2:AN..., DA2:DB...')
             dt = float(cfg.timestep_sec)
             disc_starts_serial = np.round(combined_starts * 86400.0 / dt) * dt / 86400.0
@@ -606,15 +714,63 @@ def generate_event_schedule(
                     "flow_rate_hot_gpm": flow_hot_out,
                     "flow_rate_cold_gpm": flow_cold_out,
                     "end_use": combined_end_uses,
+                    "load_id": combined_load_ids,
                 }
             )
 
-            # Calculate 'User Inputs!K2:M2' summary averages: SUMPRODUCT(E, G)/60/365
-            dur_hours_min = disc_dur_sec.astype(np.float64) / 60.0
-            year_days_f = float(data.year_days)
-            avg_daily_total = float(np.sum(dur_hours_min * flow_total_out)) / year_days_f
-            avg_daily_hot = float(np.sum(dur_hours_min * flow_hot_out)) / year_days_f
-            avg_daily_cold = float(np.sum(dur_hours_min * flow_cold_out)) / year_days_f
+            # Optionally derive clothes dryer start events after each CW load finishes
+            should_derive_dryer = cfg.include_dryer or (
+                cfg.include_end_uses is not None and EndUse.DRYER in cfg.include_end_uses
+            )
+            if should_derive_dryer:
+                dryer_df = _derive_dryer_events(
+                    events_df=events_df,
+                    timestep_sec=cfg.timestep_sec,
+                    delay_min=cfg.dryer_delay_min,
+                    duration_min=cfg.dryer_duration_min,
+                )
+                if not dryer_df.empty:
+                    events_df = (
+                        pd.concat([events_df, dryer_df], ignore_index=True)
+                        .sort_values("start_time_excel", kind="mergesort")
+                        .reset_index(drop=True)
+                    )
+
+            # Optional date-window slicing (preserving annual statistical validity above)
+            if cfg.start_day != 1 or cfg.num_days is not None:
+                effective_days = (
+                    (data.year_days - cfg.start_day + 1)
+                    if cfg.num_days is None
+                    else cfg.num_days
+                )
+                window_start_serial = float(data.excel_base_date_serial + cfg.start_day - 1)
+                window_end_serial = window_start_serial + float(effective_days)
+                in_window = (events_df["start_time_excel"] >= window_start_serial) & (
+                    events_df["start_time_excel"] < window_end_serial
+                )
+                events_df = events_df.loc[in_window].reset_index(drop=True)
+            else:
+                effective_days = data.year_days
+
+            # Optional device/end-use filtering
+            if cfg.include_end_uses is not None:
+                allowed_end_uses = {eu.value for eu in cfg.include_end_uses}
+                events_df = events_df.loc[
+                    events_df["end_use"].isin(allowed_end_uses)
+                ].reset_index(drop=True)
+
+            # Calculate 'User Inputs!K2:M2' summary averages: SUMPRODUCT(E, G)/60/days
+            dur_min_out = events_df["duration_sec"].to_numpy(dtype=np.float64) / 60.0
+            days_f = float(effective_days)
+            avg_daily_total = (
+                float(np.sum(dur_min_out * events_df["flow_rate_total_gpm"].to_numpy())) / days_f
+            )
+            avg_daily_hot = (
+                float(np.sum(dur_min_out * events_df["flow_rate_hot_gpm"].to_numpy())) / days_f
+            )
+            avg_daily_cold = (
+                float(np.sum(dur_min_out * events_df["flow_rate_cold_gpm"].to_numpy())) / days_f
+            )
 
             all_metrics: list[CheckMetric] = []
             for eu in check_order:
@@ -647,14 +803,61 @@ def generate_event_schedule(
         # Match VBA selective regeneration logic ('Module1.bas' lines 413-421)
         if global_failed > 0:
             redo_all = True
-            for eu in EndUse:
+            for eu in WATER_END_USES:
                 redo_flags[eu] = False
         else:
             redo_all = False
-            for eu in EndUse:
+            for eu in WATER_END_USES:
                 redo_flags[eu] = samples[eu].failed_count > 0
 
     raise RuntimeError(
         f"Failed to satisfy statistical checks within {cfg.max_iterations} iterations "
         f"(relaxation_factor={cfg.relaxation_factor})."
     )
+
+
+def generate_fleet(
+    n_houses: int,
+    base_config: GeneratorConfig | None = None,
+    base_seed: int | None = None,
+    house_prefix: str = "house_",
+    ref_data: ReferenceData | None = None,
+) -> dict[str, EventScheduleResult]:
+    """Generate distinct, reproducible DHW schedules for a fleet of residential houses.
+
+    Reuses cached ReferenceData across all houses and derives deterministic per-house
+    seeds (`seed_0 + i`) so multi-house fleets can be generated quickly on the fly.
+
+    Args:
+        n_houses: Number of distinct house schedules to generate (must be >= 1).
+        base_config: Base GeneratorConfig shared across the fleet (defaults to 3BR Denver).
+        base_seed: Starting integer seed for house 0. If omitted, uses `base_config.seed`
+            if set, otherwise 0.
+        house_prefix: Prefix for dictionary keys (e.g., 'house_001', 'house_002').
+        ref_data: Optional preloaded ReferenceData instance.
+
+    Returns:
+        Dictionary mapping house ID strings to EventScheduleResult objects.
+
+    Raises:
+        ValueError: If n_houses is less than 1.
+    """
+    if n_houses < 1:
+        raise ValueError(f"n_houses must be at least 1, got {n_houses}")
+
+    cfg = base_config if base_config is not None else GeneratorConfig()
+    data = ref_data if ref_data is not None else load_reference_data()
+    seed_0 = (
+        base_seed
+        if base_seed is not None
+        else (cfg.seed if cfg.seed is not None else 0)
+    )
+    width = max(3, len(str(n_houses)))
+
+    fleet: dict[str, EventScheduleResult] = {}
+    for i in range(n_houses):
+        house_id = f"{house_prefix}{i + 1:0{width}d}"
+        house_cfg = replace(cfg, seed=seed_0 + i)
+        fleet[house_id] = generate_event_schedule(config=house_cfg, ref_data=data)
+    return fleet
+
