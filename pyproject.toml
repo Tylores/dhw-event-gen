@@ -5,13 +5,18 @@ build-backend = "hatchling.build"
 [project]
 name = "dhw-event-gen"
 version = "0.1.0"
-description = "NREL / Building America Domestic Hot Water (DHW) Event Schedule Generator"
+description = "Python implementation of the NREL / Building America Domestic Hot Water (DHW) Event Schedule Generator"
 readme = "README.md"
+license = { file = "LICENSE" }
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=2.0.0",
     "pandas>=2.2.0",
 ]
+
+[project.urls]
+Repository = "https://github.com/Tylores/dhw-event-gen"
+"Original DOE Building America Tool" = "https://www.energy.gov/cmei/buildings/building-america-analysis-spreadsheets"
 
 [project.scripts]
 dhw-event-gen = "dhw_event_gen.cli:main"
